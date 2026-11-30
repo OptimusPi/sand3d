@@ -9,7 +9,7 @@ def looks():
     ripples = p("perlin", 14, 3, 1)
     current = p("perlin", (6, 30), 3, 2)
     foam = p("perlin", (14, 20), 3, 3).levels(0.35, 0.7)
-    swell = p("waves", 20).warp(p("perlin", (30, 50), 3, 4), 9)
+    swell = p("stripes", 20).warp(p("perlin", (30, 50), 3, 4), 9)
     chop = p("perlin", 8, 3, 5)
     murk = p("perlin", 30, 3, 6)
     algae = p("cells", 10, 2, 7).levels(0.2, 0.7) * p("perlin", 45, 2, 8).levels(0.0, 0.4)

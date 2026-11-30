@@ -9,7 +9,7 @@ def p(kind, size, octaves=1, seed=0, **extra):
 
 def grain(seed, rings_apart, wobble, bend):
     """Growth rings along V, bent by a noise stretched along the grain, and fibres."""
-    rings = p("waves", rings_apart).warp(p("perlin", (wobble, 4 * wobble), 3, seed), bend)
+    rings = p("stripes", rings_apart).warp(p("perlin", (wobble, 4 * wobble), 3, seed), bend)
     fibres = p("perlin", (0.4, 18), 3, seed + 1)
     return rings, fibres
 
