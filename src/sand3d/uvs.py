@@ -223,6 +223,7 @@ class _Surface:
         self.hard = self._hard()
         self.labels = self._labels()
         self._flat = {}
+        self._closed = None                                  # complete corner fans, for repeated defect tests
         self.first = {}                                      # {face: kind of its patch before slivers join it}
 
     def _twins(self):
@@ -327,7 +328,7 @@ class _Surface:
             out.append(sorted(found))
         return out
 
-    def wedges(self, faces, seams=frozenset()):
+    def wedges(self, faces, seams=frozenset(), edges=None):
         """The points of a cut surface: {corner: id}, and how many."""
         parent = {l: l for f in faces for l in self.faces[f]}
 
@@ -336,7 +337,7 @@ class _Surface:
                 parent[x] = parent[parent[x]]
                 x = parent[x]
             return x
-        for l in self.pairs(faces, seams):
+        for l in self.pairs(faces, seams) if edges is None else edges:
             t = self.twin[l]
             for a, b in ((l, self.next[t]), (self.next[l], t)):
                 a, b = find(a), find(b)
@@ -345,13 +346,28 @@ class _Surface:
         ids = {}
         return {l: ids.setdefault(find(l), len(ids)) for f in faces for l in self.faces[f]}, len(ids)
 
+    def _closed_wedges(self):
+        edges = [l for l, t in self.twin.items() if l < t]
+        wedge, n = self.wedges(range(len(self.faces)), edges=edges)
+        ids = np.empty(len(self.vert), np.intp)
+        for l, w in wedge.items():
+            ids[l] = w
+        count = np.bincount(ids, minlength=n)
+        count[[w for l, w in wedge.items() if l not in self.twin or self.prev[l] not in self.twin]] = 0
+        return ids, count
+
     def defect(self, faces):
         """The total angle by which the inner points of a surface miss a full turn."""
-        wedge, n = self.wedges(faces)
-        joined = set()
-        for l in self.pairs(faces):
-            joined |= {l, self.twin[l]}
-        inner, angle, by_size = np.ones(n, bool), np.zeros(n), {}
+        closed = self._closed if len(faces) >= 2048 else None
+        if closed is None:
+            edges = self.pairs(faces)
+            wedge, n = self.wedges(faces, edges=edges)
+            joined = {c for l in edges for c in (l, self.twin[l])}
+            inner = np.ones(n, bool)
+        else:
+            wedge, count = closed
+            n = len(count)
+        angle, by_size, used = np.zeros(n), {}, []
         for f in faces:
             by_size.setdefault(len(self.faces[f]), []).append(f)
         for group in by_size.values():                       # each corner's angle, the faces of a size at once
@@ -359,9 +375,19 @@ class _Surface:
             a, b = np.roll(p, 1, axis=1) - p, np.roll(p, -1, axis=1) - p
             turn = np.arctan2(b[..., 0] * a[..., 1] - b[..., 1] * a[..., 0], (a * b).sum(axis=2)) % (2 * math.pi)
             loops = [l for f in group for l in self.faces[f]]
-            ids = np.array([wedge[l] for l in loops])
+            ids = np.array([wedge[l] for l in loops]) if closed is None else wedge[loops]
             np.add.at(angle, ids, turn.ravel())
-            inner[ids[[l not in joined or self.prev[l] not in joined for l in loops]]] = False
+            if closed is None:
+                inner[ids[[l not in joined or self.prev[l] not in joined for l in loops]]] = False
+            else:
+                used.append(ids)
+        if closed is not None:
+            # A corner fan is a path or a cycle. Only intact cycles contribute: removing
+            # a face or an edge gives the remaining corners a boundary. Faces are sorted,
+            # so their surviving wedges also keep the original order of the final sum.
+            seen = np.bincount(np.concatenate(used), minlength=n)
+            inner = (seen == count) & (seen > 0)
+            inner[wedge[list(self.hard)]] = False
         return float(np.abs(2 * math.pi - angle[inner]).sum())
 
     def kind(self, faces):
@@ -387,43 +413,54 @@ class _Surface:
         for faces in patches.values():
             kind = self.kind(faces)
             self.first.update((f, kind) for f in faces)
+        if len(patches) < 2:
+            return
         owner = {f: k for k, faces in patches.items() for f in faces}
+        thin, queued = [], {}
 
-        def width(faces):
+        def enqueue(k):
+            queued.pop(k, None)
+            faces = patches[k]
             rim = sum(self.length(l) for f in faces for l in self.faces[f] if l in self.hard or l not in self.twin)
-            return (2 * float(self.area[faces].sum()) / rim if rim else math.inf), rim
-        kept = set()
-        while True:
-            thin = sorted((round(w, 4), k) for k, w in ((k, width(p)[0]) for k, p in patches.items() if k not in kept)
-                          if w < limit)
-            if not thin:
-                return
-            k = thin[0][1]
-            rim, common = width(patches[k])[1], {}
+            width = 2 * float(self.area[faces].sum()) / rim if rim else math.inf
+            if width < limit:
+                rank = round(width, 4)
+                queued[k] = rank, rim
+                heapq.heappush(thin, (rank, k))
+
+        for k in patches:
+            enqueue(k)
+        large_trial = False
+        while thin:
+            rank, k = heapq.heappop(thin)
+            if k not in queued or queued[k][0] != rank:
+                continue                                    # the patch has changed since this entry was queued
+            _, rim = queued.pop(k)
+            common = {}
             for f in patches[k]:
                 for l in self.faces[f]:
                     t = self.twin.get(l)
                     if t is not None and l in self.hard and owner[int(self.owner[t])] != k:
                         common.setdefault(owner[int(self.owner[t])], []).append(l)
-            for j in sorted(common, key=lambda j: (-round(sum(map(self.length, common[j])), 3), j)):
-                if sum(map(self.length, common[j])) < 0.25 * rim:
+            lengths = {j: sum(map(self.length, edges)) for j, edges in common.items()}
+            for j in sorted(common, key=lambda j: (-round(lengths[j], 3), j)):
+                if lengths[j] < 0.25 * rim:
                     break
                 opened = {x for l in common[j] for x in (l, self.twin[l])}
                 self.hard -= opened
                 both = sorted(patches[k] + patches[j])
+                if len(both) >= max(2048, len(self.faces) // 4) and self._closed is None:
+                    if large_trial:
+                        self._closed = self._closed_wedges()
+                    large_trial = True
                 if self.kind(both) != "curved":
                     uv, _ = self.unrolled(both)
                     if not _overlaps(np.array([[uv[l] for l in t] for f in both for t in self.triangles[f]])):
                         patches[j] = both
                         owner.update((f, j) for f in patches.pop(k))
-                        kept.discard(j)
+                        enqueue(j)
                         break
                 self.hard |= opened
-            else:
-                kept.add(k)
-                continue
-            if k in patches:
-                kept.add(k)
 
     def islands(self):
         out = []
