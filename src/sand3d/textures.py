@@ -30,7 +30,7 @@ STEP_EDGE = 0.01
 class Pattern:
     """What `pattern` returns: a value at every point of a surface. `+ - * /` with numbers and
     other patterns; `abs`, `min`, `max`, `clip`, `levels`, `steps`, `warp`, `shift`, `scale`,
-    `turn`, and drawn as ink with `hatch` and `halftone`. Called with x, y (z is not
+    `turn`, and drawn as ink with `halftone`. Called with x, y (z is not
     read), its value there, on the plane and not tiled: what `displace(noise=)` takes."""
 
     def __init__(self, spec):
@@ -102,20 +102,6 @@ class Pattern:
         for a in at[1:]:
             out = out + self.levels(a - STEP_EDGE, a + STEP_EDGE)
         return out if len(at) == 1 else out / len(at)
-
-    def hatch(self, spacing, cross=True):
-        """Ink lines `spacing` apart, as an engraver or a comic draws shade: 1 on a line, 0
-        between, the lines thicker where the pattern is higher (0 none, 1 solid), along V; with
-        `cross`, a second set along U where it passes 0.5, so the darks cross-hatch."""
-        spacing, = _finite("hatch", spacing=spacing)
-        if spacing <= 0:
-            raise ValueError("hatch: spacing must be more than 0")
-        ink = self.clip(0, 1)
-        lines = _inked(pattern("stripes", spacing), ink)
-        if cross:
-            dark = (2 * ink - 1).clip(0, 1)
-            lines = lines.max(_inked(pattern("stripes", spacing).turn(90), dark))
-        return lines
 
     def halftone(self, spacing):
         """Printed dots `spacing` apart in staggered rows, as a comic or a poster prints shade:
@@ -256,14 +242,8 @@ class Texture:
         return None
 
 
-#: How far past a `steps` edge ink at 0 and at 1 is held, so 0 draws nothing and 1 is solid.
+#: How far past a `steps` edge `halftone`'s ink at 0 and at 1 is held, so 0 draws nothing and 1 is solid.
 INK_MARGIN = 2 * STEP_EDGE
-
-
-def _inked(stripes, ink):
-    """Lines along a stripes pattern (-1 to 1), as wide as `ink` (0 to 1) asks: none at 0,
-    solid at 1."""
-    return (stripes + (2 + 2 * INK_MARGIN) * ink - (1 + INK_MARGIN)).steps(0)
 
 
 def _pair(verb, name, value):

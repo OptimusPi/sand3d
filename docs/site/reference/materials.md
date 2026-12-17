@@ -165,7 +165,7 @@ param octaves: 1 to 10; each one adds a copy half the size and half the strength
 param seed: The same seed, the same pattern.
 param density: strands: how many in a square of their length (3); bubbles: the share of the pitch a bubble takes (0.85); bricks: the joint's width as a share of the brick's height (0.08); dots: a middling dot's radius as a share of size (0.2).
 param spread: strands: the angle in degrees they lie within, about U.
-limits: Patterns combine with `+ - * /`, numbers and other patterns, and `abs`, `.min`, `.max`, `.clip(low, high)`, `.levels(low, high)` (0 below low, 1 above high, smooth between), `.steps(a, b, …)` (flat tones with hard edges at those values: 0, then an even step at each, 1 above the last; the toon look's bands), `.warp(other, amount)`, `.shift(du, dv)` (moved, in lengths), `.scale(k)` (k times larger, or a pair along U and V) and `.turn(angle)` (a quarter turn at a time, so it still tiles: what ran along U runs along V). Drawn as ink: `.hatch(spacing, cross=True)` (lines `spacing` apart, thicker where the pattern is higher, crossed where it passes 0.5, as an engraving or a comic shades) and `.halftone(spacing)` (printed dots in staggered rows, each as large as the pattern is high). A pattern is also a noise for `displace(noise=)`.
+limits: Patterns combine with `+ - * /`, numbers and other patterns, and `abs`, `.min`, `.max`, `.clip(low, high)`, `.levels(low, high)` (0 below low, 1 above high, smooth between), `.steps(a, b, …)` (flat tones with hard edges at those values: 0, then an even step at each, 1 above the last; the toon look's bands), `.warp(other, amount)`, `.shift(du, dv)` (moved, in lengths), `.scale(k)` (k times larger, or a pair along U and V) and `.turn(angle)` (a quarter turn at a time, so it still tiles: what ran along U runs along V). Drawn as ink: `.halftone(spacing)` (printed dots in staggered rows, each as large as the pattern is high: none at 0, solid at 1). A pattern is also a noise for `displace(noise=)`.
 see: `texture`, `displace`
 :::
 
@@ -216,8 +216,8 @@ on many colours. `steps` cuts a pattern into hard-edged bands, `turn` lays strip
 of along, and a `tint` works the texture into each material's own colour.
 
 New looks come from drawing a pattern differently. `emission` makes part of a surface give off
-light: lava glows between dark plates. `hatch` and `halftone` turn a shade into ink, the lines of
-an engraving or the dots of a printed comic. `bricks` lays a running bond with its joints, each
+light: lava glows between dark plates. A shade turns into ink: `halftone` prints it as the dots of a
+comic, and the example's `hatch` cuts `stripes` by it into the lines of an engraving. `bricks` lays a running bond with its joints, each
 brick a shade of its own.
 
 ::: example mat_effects

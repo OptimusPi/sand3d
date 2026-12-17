@@ -90,14 +90,14 @@ class Patterns(unittest.TestCase):
         starts = lambda r: set(np.flatnonzero((r[1:] > 0) & (r[:-1] == 0)) // 50)
         self.assertNotEqual(starts(row), starts(other))
 
-    def test_hatch_and_halftone_follow_the_pattern(self):
+    def test_halftone_follows_the_pattern(self):
         u, v = np.meshgrid(np.linspace(0, 60, 300, endpoint=False), np.linspace(0, 60, 300, endpoint=False))
-        for draw in (lambda p: p.hatch(3), lambda p: p.hatch(3, cross=False), lambda p: p.halftone(4)):
+        for draw in (lambda p: p.halftone(4),):
             light, dark = (textures.evaluate(draw(s3d.pattern("stripes", 1e6) * 0 + level).spec, u, v, [60, 60]).mean()
                            for level in (0.2, 0.8))
             self.assertLess(light, dark)
             self.assertLess(light, 0.5)
-        for draw in (lambda p: p.hatch(3), lambda p: p.hatch(3, cross=False), lambda p: p.halftone(4)):
+        for draw in (lambda p: p.halftone(4),):
             none, full = (textures.evaluate(draw(s3d.pattern("perlin", 5) * 0 + level).spec, u, v, [60, 60])
                           for level in (0, 1))
             self.assertEqual(none.max(), 0.0)                       # 0 draws nothing
@@ -141,7 +141,7 @@ class Patterns(unittest.TestCase):
                     lambda: s3d.pattern("dots", 5, density=0.8),
                     lambda: s3d.texture(10, height=s3d.pattern("perlin", 1)).variants(0),
                     lambda: s3d.texture(10, height=s3d.pattern("perlin", 1)).variants(3, size=1.5),
-                    lambda: s3d.texture(10, height=s3d.pattern("perlin", 1)).hue(float("nan")), lambda: s3d.pattern("perlin", 1).hatch(0),
+                    lambda: s3d.texture(10, height=s3d.pattern("perlin", 1)).hue(float("nan")), lambda: s3d.pattern("perlin", 1).halftone(0),
                     lambda: s3d.pattern("perlin", 1).halftone(-1),
                     lambda: s3d.texture(10, emission=(s3d.pattern("perlin", 1), "#ff0000", 0)),
                     lambda: s3d.texture(10, height=s3d.pattern("perlin", 1)).layer(s3d.pattern("perlin", 1), -1, 1),
