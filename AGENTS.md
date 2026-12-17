@@ -46,6 +46,9 @@ PYTHONPATH=src .venv/bin/python tests/run.py                         # the suite
 - No Blender feature that only 5.x has: the library also runs under bpy 4.5.
 - The vocabulary only grows: no signature or meaning of an existing verb changes outside a major
   version.
+- A verb's optional parameters are keyword-only, after `*`: a new verb puts every optional after
+  it, and a parameter added to an existing verb goes after it too. Programs write `tint=`, never
+  a seventh position, so the order stays free to change.
 - Lengths are in the program's unit: millimetres, or what `s3d.units` sets before the first verb;
   `export` scales to metres. An absolute tolerance is written in millimetres and converted
   (`_core.mm`).

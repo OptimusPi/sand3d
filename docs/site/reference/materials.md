@@ -5,7 +5,7 @@ lead: Set a surface look, colour faces from their position, or fill a closed sol
 ---
 
 ::: fiche material
-sig: material(ob, kind, color=None, roughness=None, metallic=None, opacity=None, emission=None, absorb=None, absorb_distance=None, thickness="auto", ior=None, transmission=None, scatter=None, scatter_distance=None, scatter_anisotropy=None, coat=None, texture=None)
+sig: material(ob, kind, color=None, roughness=None, metallic=None, opacity=None, emission=None, absorb=None, absorb_distance=None, thickness="auto", ior=None, transmission=None, scatter=None, scatter_distance=None, scatter_anisotropy=None, coat=None, *, texture=None)
 what: Apply a named preset with optional overrides to a part, group, assembly or list. Returns ob and leaves the mesh unchanged.
 param ob: A solid or parent of solids, not a profile or path.
 param kind: One of the 34 presets below; an unknown name raises with suggestions.
@@ -143,7 +143,7 @@ is built from patterns, baked into maps over one tile, and repeated over the par
 maps; other formats keep the texture's mean colour, with a warning.
 
 ::: fiche unwrap
-sig: unwrap(ob, seam="+Y", margin=0.004, hidden=1, by="shape")
+sig: unwrap(ob, *, seam="+Y", margin=0.004, hidden=1, by="shape")
 what: Give every mesh of a part, group, assembly or list UVs in one shared atlas. Returns ob.
 param ob: A part, a group, an assembly or a list of them.
 param seam: The world direction a closed wall opens towards: "+X", "-X", "+Y", "-Y", "+Z" or "-Z". The back by default.
@@ -157,7 +157,7 @@ see: `texture`, `material`
 :::
 
 ::: fiche pattern
-sig: pattern(kind, size, octaves=1, seed=0, density=None, spread=180)
+sig: pattern(kind, size, *, octaves=1, seed=0, density=None, spread=180)
 what: A tileable pattern over a surface, in program units, that adds, multiplies and mixes like a number.
 param kind: perlin, ridged, turbulence and cells (noises in -1..1); creases (a crumpled sheet, in -1..1); strands (fibres, 1 on them, 0 between); bubbles (domes in staggered rows, 0 to 1); stripes (soft stripes across U, a cosine of U).
 param size: How far its features are apart, or a pair along U and V: brushed metal is perlin of size (40, 0.25).
@@ -170,7 +170,7 @@ see: `texture`, `displace`
 :::
 
 ::: fiche texture
-sig: texture(tile, height=None, color=None, roughness=None, px=512)
+sig: texture(tile, *, height=None, color=None, roughness=None, px=512)
 what: What patterns do to a surface over one tile: relief, colour and roughness, baked into maps.
 param tile: The tile's side in program units, or a pair along U and V. Patterns repeat within it without a seam.
 param height: A pattern of heights in program units. It turns the light as relief does and moves no point.

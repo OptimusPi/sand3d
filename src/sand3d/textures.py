@@ -109,7 +109,7 @@ def _pair(verb, name, value):
     return [float(v) for v in pair]
 
 
-def pattern(kind, size, octaves=1, seed=0, density=None, spread=180):
+def pattern(kind, size, *, octaves=1, seed=0, density=None, spread=180):
     """A tileable pattern: perlin ridged turbulence cells creases strands bubbles stripes.
 
     `size` is how far its features are apart, in program units; a pair sets it along U and
@@ -140,7 +140,7 @@ def pattern(kind, size, octaves=1, seed=0, density=None, spread=180):
     return Pattern([kind, *pair, octaves, seed, float(density or 0), float(spread)])
 
 
-def texture(tile, height=None, color=None, roughness=None, px=512):
+def texture(tile, *, height=None, color=None, roughness=None, px=512):
     """What patterns do to a surface, over one `tile` (a length, or a pair along U and V).
 
     `height` is a pattern of heights, in program units: it turns the light as relief does,

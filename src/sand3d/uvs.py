@@ -48,7 +48,7 @@ OPEN = 0.01
 DIRECTIONS = {"+X": (1, 0, 0), "-X": (-1, 0, 0), "+Y": (0, 1, 0), "-Y": (0, -1, 0), "+Z": (0, 0, 1), "-Z": (0, 0, -1)}
 
 
-def unwrap(ob, seam="+Y", margin=0.004, hidden=1, by="shape"):
+def unwrap(ob, *, seam="+Y", margin=0.004, hidden=1, by="shape"):
     """UVs for every mesh of a part, a group, an assembly or a list: one shared atlas.
 
     Each surface is laid flat by its shape: planes as they are, walls, cylinders and cones
