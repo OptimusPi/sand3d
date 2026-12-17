@@ -97,8 +97,11 @@ class Patterns(unittest.TestCase):
                            for level in (0.2, 0.8))
             self.assertLess(light, dark)
             self.assertLess(light, 0.5)
-        none = textures.evaluate((s3d.pattern("perlin", 5) * 0).hatch(3).spec, u, v, [60, 60])
-        self.assertLess(none.mean(), 0.05)
+        for draw in (lambda p: p.hatch(3), lambda p: p.hatch(3, cross=False), lambda p: p.halftone(4)):
+            none, full = (textures.evaluate(draw(s3d.pattern("perlin", 5) * 0 + level).spec, u, v, [60, 60])
+                          for level in (0, 1))
+            self.assertEqual(none.max(), 0.0)                       # 0 draws nothing
+            self.assertEqual(full.min(), 1.0)                       # 1 is solid
 
     def test_dots_come_in_every_size(self):
         u, v = np.meshgrid(np.linspace(0, 80, 640, endpoint=False), np.linspace(0, 80, 640, endpoint=False))
@@ -241,12 +244,22 @@ class Textures(unittest.TestCase):
         grey = s3d.unwrap(s3d.at(s3d.material(s3d.box("grey", 30, 30, 30), "rock", color="#808080", texture=stone), x=50))
         from sand3d import materials
         looks = [materials.look(m.data.materials[0][materials.TAG]) for m in (red, grey)]
-        self.assertEqual([look["texture"]["color"][2] for look in looks], ["#a03020", "#808080"])   # factor 1
+        self.assertEqual([look["texture"]["color"][1] for look in looks], ["#a03020", "#808080"])
         self.assertNotIn("tint", looks[0]["texture"])
-        r, g = (int(looks[0]["texture"]["color"][1][k:k + 2], 16) for k in (1, 3))
+        r, g = textures.maps(looks[0]["texture"])["color"][..., :2].reshape(-1, 2).min(axis=0)
         self.assertGreater(r, g)                                     # darker, still red
         j = gltf(s3d.group("both", red, grey))
         self.assertEqual(sum("baseColorTexture" in m["pbrMetallicRoughness"] for m in j["materials"]), 2)
+
+    def test_a_tint_mixes_its_factors_in_linear_light(self):
+        half = s3d.pattern("stripes", 5) * 0 + 0.5                   # halfway between the stops
+        tex = s3d.texture(tile=20, px=16, tint=(half, 0.5, 1.5))
+        mid = textures.maps(textures.tinted(tex.spec, "#808080"))["color"]
+        self.assertEqual(int(mid[..., 0].mean()), 0x80)               # factor 1: the colour itself
+        quarter = s3d.texture(tile=20, px=16, tint=(half * 0.5, 0.5, 1.5))   # factor 0.75
+        dim = textures.maps(textures.tinted(quarter.spec, "#808080"))["color"]
+        linear = ((0x80 / 255 + 0.055) / 1.055) ** 2.4 * 0.75
+        self.assertEqual(int(dim[..., 0].mean()), round(255 * (1.055 * linear ** (1 / 2.4) - 0.055)))
 
     def test_a_tint_needs_a_plain_colour(self):
         tint = s3d.texture(tile=24, px=16, tint=(s3d.pattern("stripes", 6), 0.8, 1.2))
@@ -269,9 +282,23 @@ class Textures(unittest.TestCase):
         half = textures.maps(flat.layer(s3d.pattern("stripes", 5) * 0 + 1, 1.0, 0.5).spec)["color"]
         self.assertEqual(int(half[..., 0].mean()), 92)                # half of 0x80's light, back in sRGB
         both = flat.layer(s3d.pattern("stripes", 5) * 0, 0.5, 1).layer(s3d.pattern("stripes", 5) * 0 + 1, 1, 2)
-        self.assertEqual(len(both.spec["layers"]), 2)
+        self.assertEqual(len(both.spec["paint"]), 2)
         self.assertEqual(int(textures.maps(both.spec)["color"][..., 0].mean()), 0x80)
-        self.assertNotIn("layers", flat.spec)                          # a layer makes a new texture
+        self.assertNotIn("paint", flat.spec)                           # a layer makes a new texture
+
+    def test_layers_and_dabs_paint_in_the_order_given(self):
+        flat = s3d.texture(tile=20, px=16, color=(s3d.pattern("stripes", 5) * 0, "#808080", "#808080"))
+        everywhere = s3d.pattern("stripes", 5) * 0 + 1
+        dark_dab = flat.dab(everywhere, "#ffffff").layer(everywhere, 0.5, 0.5)
+        bright_dab = flat.layer(everywhere, 0.5, 0.5).dab(everywhere, "#ffffff")
+        self.assertLess(textures.maps(dark_dab.spec)["color"].max(), 0xff)   # the layer darkened the dab
+        self.assertEqual(textures.maps(bright_dab.spec)["color"].min(), 0xff)  # the dab covered the layer
+
+    def test_the_plain_colour_keeps_the_layers_and_dabs(self):
+        flat = s3d.texture(tile=20, px=16, color=(s3d.pattern("stripes", 5) * 0, "#808080", "#808080"))
+        everywhere = s3d.pattern("stripes", 5) * 0 + 1
+        self.assertEqual(textures.mean_color(flat.dab(everywhere, "#204060").spec), "#204060")
+        self.assertLess(textures.mean_color(flat.layer(everywhere, 0.5, 0.5).spec), "#808080")
 
     def test_a_layer_on_a_texture_without_colour_works_the_material_s(self):
         relief = s3d.texture(tile=20, px=16, height=0.1 * s3d.pattern("perlin", 5)).vary(60)
@@ -312,7 +339,7 @@ class Textures(unittest.TestCase):
         green = (m == [0x20, 0x40, 0x20]).all(axis=1)
         self.assertGreater(pink.mean(), 0.02)
         self.assertGreater(green.mean(), 0.5)
-        self.assertNotIn("dabs", flat.spec)
+        self.assertNotIn("paint", flat.spec)
         tinted = s3d.texture(tile=20, px=16, height=0.1 * s3d.pattern("perlin", 5)).dab(s3d.pattern("cells", 5), "#ffffff")
         self.assertIn("tint", tinted.spec)
 
@@ -321,7 +348,7 @@ class Textures(unittest.TestCase):
         tex = tex.dab(s3d.pattern("cells", 5), "#0000ff")
         turned = tex.hue(120)
         self.assertEqual(turned.spec["color"][1:], ["#00ff00", "#0000ff"])
-        self.assertEqual(turned.spec["dabs"][0][1], "#ff0000")
+        self.assertEqual(turned.spec["paint"][0][2], "#ff0000")
         self.assertEqual(tex.spec["color"][1], "#ff0000")                 # a new texture
         self.assertEqual(tex.hue(0, saturation=-1).spec["color"][1], "#ffffff")
         tinted = s3d.texture(tile=20, px=16, tint=(s3d.pattern("perlin", 5), 0.8, 1.2))

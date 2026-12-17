@@ -111,10 +111,10 @@ class Pattern:
         if spacing <= 0:
             raise ValueError("hatch: spacing must be more than 0")
         ink = self.clip(0, 1)
-        lines = (pattern("stripes", spacing) + 2 * ink - 1.02).steps(0)
+        lines = _inked(pattern("stripes", spacing), ink)
         if cross:
             dark = (2 * ink - 1).clip(0, 1)
-            lines = lines.max((pattern("stripes", spacing).turn(90) + 2 * dark - 1.02).steps(0))
+            lines = lines.max(_inked(pattern("stripes", spacing).turn(90), dark))
         return lines
 
     def halftone(self, spacing):
@@ -123,8 +123,9 @@ class Pattern:
         spacing, = _finite("halftone", spacing=spacing)
         if spacing <= 0:
             raise ValueError("halftone: spacing must be more than 0")
-        dome = pattern("bubbles", spacing, density=1.0)
-        return (dome + self.clip(0, 1) - 1.0).steps(0)
+        far = Pattern(["lattice", float(spacing), float(spacing), 1, 0, 0.0, 180.0])  # 0 at a dot, 1 at a corner
+        ink = self.clip(0, 1)
+        return ((1 + 2 * INK_MARGIN) * ink - INK_MARGIN - far).steps(0)
 
     def shift(self, du, dv=0.0):
         """Moved by `du` along U and `dv` along V (lengths): the same pattern, elsewhere."""
@@ -172,11 +173,7 @@ class Texture:
         low, high = _finite("layer", low=low, high=high)
         if low < 0 or high < 0:
             raise ValueError("layer: low and high are factors, 0 or more")
-        spec = json.loads(json.dumps(self.spec))
-        if "color" not in spec and "tint" not in spec:     # the material's own colour, worked on
-            spec["tint"] = [0.0, 1.0, 1.0]
-        spec.setdefault("layers", []).append([pattern.spec, low, high])
-        return Texture(spec)
+        return self._paint(["layer", pattern.spec, low, high])
 
     def dab(self, pattern, colour):
         """`colour` ("#rrggbb") laid over the texture where `pattern` is 1, mixed in where it is
@@ -184,10 +181,15 @@ class Texture:
         from .materials import _hex
         if not isinstance(pattern, Pattern):
             raise TypeError("dab: a pattern is expected")
+        return self._paint(["dab", pattern.spec, _hex(colour, "dab")])
+
+    def _paint(self, stroke):
+        """A new texture with `stroke` laid over its colour, after the strokes it has: a
+        texture without a colour of its own works the material's."""
         spec = json.loads(json.dumps(self.spec))
         if "color" not in spec and "tint" not in spec:
             spec["tint"] = [0.0, 1.0, 1.0]
-        spec.setdefault("dabs", []).append([pattern.spec, _hex(colour, "dab")])
+        spec.setdefault("paint", []).append(stroke)
         return Texture(spec)
 
     def hue(self, degrees, saturation=0.0, value=0.0):
@@ -198,8 +200,9 @@ class Texture:
         spec = json.loads(json.dumps(self.spec))
         if "color" in spec:
             spec["color"] = [spec["color"][0], *(_turned(c, degrees, saturation, value) for c in spec["color"][1:])]
-        for dab in spec.get("dabs", []):
-            dab[1] = _turned(dab[1], degrees, saturation, value)
+        for stroke in spec.get("paint", []):
+            if stroke[0] == "dab":
+                stroke[2] = _turned(stroke[2], degrees, saturation, value)
         if "emission" in spec:
             spec["emission"][1] = _turned(spec["emission"][1], degrees, saturation, value)
         return Texture(spec)
@@ -251,6 +254,16 @@ class Texture:
             if key in self.spec and isinstance(self.spec[key][0], list):
                 return Pattern(self.spec[key][0])
         return None
+
+
+#: How far past a `steps` edge ink at 0 and at 1 is held, so 0 draws nothing and 1 is solid.
+INK_MARGIN = 2 * STEP_EDGE
+
+
+def _inked(stripes, ink):
+    """Lines along a stripes pattern (-1 to 1), as wide as `ink` (0 to 1) asks: none at 0,
+    solid at 1."""
+    return (stripes + (2 + 2 * INK_MARGIN) * ink - (1 + INK_MARGIN)).steps(0)
 
 
 def _pair(verb, name, value):
@@ -378,9 +391,8 @@ def _moved(spec, k, du, dv):
             spec[key][0] = move(spec[key][0])
     if "height" in spec:
         spec["height"] = move(spec["height"])
-    for key in ("layers", "dabs"):
-        for entry in spec.get(key, []):
-            entry[0] = move(entry[0])
+    for stroke in spec.get("paint", []):
+        stroke[1] = move(stroke[1])
     return spec
 
 
@@ -576,15 +588,20 @@ def _strands(u, v, size, period, seed, density, spread):
     return out
 
 
-def _bubbles(u, v, size, period, density):
-    pitch = size
-    x, y, _, _ = _grid(u, v, (pitch[0], pitch[1] * math.sqrt(3)), period)
+def _lattice(u, v, size, period):
+    """The distance to the nearest point of a staggered lattice, in units of `size`, the
+    points' spacing: 0 on a point, 1/√3 at the corners between three, the farthest from any."""
+    x, y, _, _ = _grid(u, v, (size[0], size[1] * math.sqrt(3)), period)
     best = np.full(np.broadcast(x, y).shape, np.inf)
     for shift in ((0.25, 0.25), (0.75, 0.75)):
         dx, dy = x - shift[0], y - shift[1]
         dx, dy = dx - np.round(dx), (dy - np.round(dy)) * math.sqrt(3)
         best = np.minimum(best, dx * dx + dy * dy)
-    r = np.sqrt(best) / (0.5 * density)
+    return np.sqrt(best)
+
+
+def _bubbles(u, v, size, period, density):
+    r = _lattice(u, v, size, period) / (0.5 * density)
     return np.sqrt(np.clip(1 - np.clip(r, 0, 1) ** 3, 0, 1))
 
 
@@ -649,6 +666,8 @@ def evaluate(spec, u, v, period):
             value = _strands(u, v, small, period, s, density, spread)
         elif kind == "bubbles":
             value = _bubbles(u, v, small, period, density)
+        elif kind == "lattice":                         # halftone's, not offered by `pattern`
+            value = _lattice(u, v, small, period) * math.sqrt(3)
         else:
             x, y, n, _ = _grid(u, v, small, period)
             if kind == "stripes":
@@ -688,16 +707,8 @@ def maps(spec):
         low = np.minimum(at.astype(int), len(stops) - 2)
         t = (at - low)[..., None]
         colour = stops[low] * (1 - t) + stops[low + 1] * t
-        for pattern_spec, low_factor, high_factor in spec.get("layers", []):
-            light = np.clip(evaluate(pattern_spec, u, v, tile), 0, 1)
-            factor = low_factor + (high_factor - low_factor) * light
-            linear = np.where(colour <= 10.31475, colour / 3294.6, ((colour / 255 + 0.055) / 1.055) ** 2.4)
-            linear = np.clip(linear * factor[..., None], 0, 1)
-            colour = 255 * np.where(linear <= 0.0031308, 12.92 * linear, 1.055 * linear ** (1 / 2.4) - 0.055)
-        for pattern_spec, hex_colour in spec.get("dabs", []):
-            touch = np.clip(evaluate(pattern_spec, u, v, tile), 0, 1)[..., None]
-            paint = np.array([int(hex_colour[k:k + 2], 16) for k in (1, 3, 5)], float)
-            colour = colour * (1 - touch) + paint * touch
+        for stroke in spec.get("paint", []):
+            colour = _stroke(colour, stroke, u, v, tile)
         out["color"] = np.round(colour).astype(np.uint8)
     if "roughness" in spec:
         values = np.clip(evaluate(spec["roughness"][0], u, v, tile), 0, 1)
@@ -719,28 +730,42 @@ def maps(spec):
     return out
 
 
+def _stroke(colour, stroke, u, v, tile):
+    """A colour map (sRGB, 0 to 255) with one stroke of a texture's paint laid over it."""
+    kind, pattern_spec, *rest = stroke
+    values = np.clip(evaluate(pattern_spec, u, v, tile), 0, 1)
+    if kind == "dab":
+        paint = np.array([int(rest[0][k:k + 2], 16) for k in (1, 3, 5)], float)
+        return colour * (1 - values[..., None]) + paint * values[..., None]
+    if kind != "layer":
+        raise ValueError(f"texture: {kind!r} is not a stroke of paint")
+    at = values * (len(rest) - 1)                       # factors at evenly spaced values, mixed between
+    low = np.minimum(at.astype(int), len(rest) - 2)
+    factors = np.asarray(rest, float)
+    factor = factors[low] + (factors[low + 1] - factors[low]) * (at - low)
+    linear = np.where(colour <= 10.31475, colour / 3294.6, ((colour / 255 + 0.055) / 1.055) ** 2.4)
+    linear = np.clip(linear * factor[..., None], 0, 1)
+    return 255 * np.where(linear <= 0.0031308, 12.92 * linear, 1.055 * linear ** (1 / 2.4) - 0.055)
+
+
 @lru_cache(maxsize=256)
 def _mean(key):
     spec = json.loads(key)
-    full = maps({"tile": spec["tile"], "px": spec["px"], "color": spec["color"]})["color"]
+    full = maps({k: v for k, v in spec.items() if k in ("tile", "px", "color", "paint")})["color"]
     return "#" + "".join(f"{int(round(c)):02x}" for c in full.reshape(-1, 3).mean(axis=0))
 
 
 def tinted(spec, color):
-    """A texture's `tint` worked out on a material's colour ("#rrggbb"): the same texture with
-    the colours it gives that material, a `color` ramp, each factor applied in linear light and
-    held at white."""
-    from .materials import _linear
+    """A texture's `tint` worked out on a material's colour ("#rrggbb"): the same texture, its
+    colour that material's, worked by the tint's factors as a first layer under its paint, so
+    the factors mix in linear light, between stops as at them, and hold at white."""
+    from .materials import _hex
     if "tint" not in spec:
         return spec
-    base = _linear(color)[:3]
-    stops = []
-    for factor in spec["tint"][1:]:
-        linear = [min(1.0, c * factor) for c in base]
-        srgb = [12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055 for c in linear]
-        stops.append("#" + "".join(f"{round(c * 255):02x}" for c in srgb))
+    base = _hex(color, "tint")
     out = {k: v for k, v in spec.items() if k != "tint"}
-    out["color"] = [spec["tint"][0], *stops]
+    out["color"] = [0.0, base, base]
+    out["paint"] = [["layer", *spec["tint"]], *spec.get("paint", [])]
     return out
 
 
@@ -773,7 +798,7 @@ def left_out(root, path):
 def _image(spec, name):
     """The Blender image of one map, made once per texture."""
     source = {"normal": "height"}.get(name, name)
-    keep = ("tile", "px", source, "layers", "dabs") if name == "color" else ("tile", "px", source)
+    keep = ("tile", "px", source, "paint") if name == "color" else ("tile", "px", source)
     spec = {k: v for k, v in spec.items() if k in keep}
     key = json.dumps([name, spec], sort_keys=True)
     for image in bpy.data.images:
