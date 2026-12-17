@@ -219,9 +219,9 @@ def sweets():
     sparkles = dots(8, 0.5, 302)
     granules = dots(2.5, 0.9, 303)
     streak = p("perlin", (60, 14), 1, 304).warp(p("perlin", 30, 1, 305), 6).steps(0.45)
-    swirl = p("waves", 10).warp(p("perlin", 20, 1, 306), 6).steps(0.0, 0.5)
+    swirl = p("stripes", 10).warp(p("perlin", 20, 1, 306), 6).steps(0.0, 0.5)
     pores = p("bubbles", 3, density=0.7).warp(p("perlin", 6, 1, 315), 1.2).steps(0.5)
-    ridge = p("waves", 14).steps(0.7)
+    ridge = p("stripes", 14).steps(0.7)
     grid = ridge.max(ridge.turn(90))
     dimples = p("bubbles", 6, density=0.5).warp(p("perlin", 10, 1, 316), 2.5).steps(0.6)
     puffs = p("bubbles", 12, density=0.9).warp(p("perlin", 15, 1, 307), 3).steps(0.4)
@@ -235,7 +235,7 @@ def sweets():
         "ice cream": tinted(60, masses(30, 312) * 2 / 3 + (1 - dimples) / 3, 0.85, 1.0, 1.08, 1.15),
         "cotton candy": tinted(60, masses(20, 313) / 2 + puffs / 2, 0.85, 1.0, 1.1, 1.25),
         "macaron": tinted(60, dots(2, 0.6, 314), 0.92, 1.0, 1.06),
-        "paper case": tinted(60, p("waves", 8).steps(0.0), 0.85, 1.1),
+        "paper case": tinted(60, p("stripes", 8).steps(0.0), 0.85, 1.1),
     }
 
 
@@ -247,7 +247,7 @@ def jungle():
     fine pale veins; cushions of moss in tufts; a liana's fibres twisting along it; a strangler
     fig's roots, long smooth strands braided together."""
     mottle = p("perlin", (30, 60), 2, 401).steps(-0.1, 0.3)
-    ring = p("waves", 20).turn(90).warp(p("perlin", (40, 10), 2, 402), 2).steps(0.82)
+    ring = p("stripes", 20).turn(90).warp(p("perlin", (40, 10), 2, 402), 2).steps(0.82)
     lenticels = dots(7, 0.6, 403).steps(0.5)
     algae = p("perlin", (25, 40), 2, 404).warp(p("perlin", 15, 1, 405), 3).steps(0.45)
     kapok = (1 - ring) * ((1 - algae) * (0.25 + 0.25 * mottle + 0.25 * lenticels) + algae)
@@ -260,7 +260,7 @@ def jungle():
     cushions = p("bubbles", 9, density=0.9).warp(p("perlin", 12, 1, 431), 2).steps(0.4)
     moss = cushions * 2 / 3 + p("cells", 2.2, seed=432).steps(0.6) / 3
     fibres = p("perlin", (1.4, 40), 1, 441).warp(p("perlin", (15, 60), 1, 442), 2).steps(0.1)
-    twist = p("waves", 10).warp(p("perlin", (30, 8), 1, 443), 4).steps(0.3)
+    twist = p("stripes", 10).warp(p("perlin", (30, 8), 1, 443), 4).steps(0.3)
     braid = p("perlin", (4, 90), 2, 451).warp(p("perlin", (30, 90), 1, 452), 4).steps(-0.2, 0.3)
     return {
         "kapok bark": flat((60, 120), kapok, "#3d3a35", "#8f8c84", "#a9a69c", "#c4c0b4", "#6f8a4a"),
@@ -281,7 +281,7 @@ def library():
     worn = p("perlin", (30, 45), 2, 502).warp(p("perlin", 20, 1, 503), 3).steps(0.35)
     creases = p("creases", 18, 1, 504).steps(0.8)
     leather = (0.4 * masses(28, 505) + 0.3 * (1 - pebbles) + 0.3 * worn) * (1 - 0.7 * creases)
-    lines = p("waves", 1.6).steps(0.55)
+    lines = p("stripes", 1.6).steps(0.55)
     pages = 0.75 * lines + 0.25 * p("perlin", (40, 8), 1, 506).steps(0.2)
     slate = p("scales", (15, 10), seed=507).steps(0.12, 0.6)
     runs = p("strands", (6, 40), seed=508, density=1, spread=4).steps(0.5)

@@ -212,7 +212,7 @@ length with patches of foam, a sea rolls its swell across, and a swamp barely mo
 algae. Each one loops on whole tiles, so the water never jumps.
 
 Toon looks and coloured families need flat tones, patterns turned the right way and one texture
-on many colours. `steps` cuts a pattern into hard-edged bands, `turn` lays waves across instead
+on many colours. `steps` cuts a pattern into hard-edged bands, `turn` lays stripes across instead
 of along, and a `tint` works the texture into each material's own colour.
 
 New looks come from drawing a pattern differently. `emission` makes part of a surface give off

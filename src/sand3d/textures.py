@@ -111,10 +111,10 @@ class Pattern:
         if spacing <= 0:
             raise ValueError("hatch: spacing must be more than 0")
         ink = self.clip(0, 1)
-        lines = (pattern("waves", spacing) + 2 * ink - 1.02).steps(0)
+        lines = (pattern("stripes", spacing) + 2 * ink - 1.02).steps(0)
         if cross:
             dark = (2 * ink - 1).clip(0, 1)
-            lines = lines.max((pattern("waves", spacing).turn(90) + 2 * dark - 1.02).steps(0))
+            lines = lines.max((pattern("stripes", spacing).turn(90) + 2 * dark - 1.02).steps(0))
         return lines
 
     def halftone(self, spacing):
@@ -863,6 +863,8 @@ def flowing(moving):
                 if action is not None and action.users == 0:
                     bpy.data.actions.remove(action)
             mat.node_tree.animation_data_clear()
+
+
 def atlas_side(ob):
     """How many program units the atlas of a part is across, or None for a part not unwrapped."""
     from .uvs import REPORT

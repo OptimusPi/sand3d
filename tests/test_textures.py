@@ -76,7 +76,7 @@ class Patterns(unittest.TestCase):
         self.assertLess(np.abs(p.scale(3)(x, y) - p(x / 3, y / 3)).max(), 1e-12)
         self.assertLess(np.abs(p.turn(90)(x, y) - p(y, -x)).max(), 1e-12)
         stripes = s3d.pattern("stripes", 4).turn(90)(x, y)
-        self.assertLess(np.ptp(stripes, axis=1).max(), 1e-12)        # waves now run along U, vary along V
+        self.assertLess(np.ptp(stripes, axis=1).max(), 1e-12)        # stripes now run along U, vary along V
         self.assertIs(p.turn(360), p)
 
     def test_bricks_lay_a_running_bond(self):
@@ -417,5 +417,7 @@ class Flow(unittest.TestCase):
     def test_arguments(self):
         for bad in ((0, 0), 0, (1, 2, 3), "fast", (1, float("nan")), True):
             self.assertRaises(ValueError, lambda: s3d.texture(10, height=s3d.pattern("perlin", 1), flow=bad))
+
+
 if __name__ == "__main__":
     unittest.main()
