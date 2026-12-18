@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.8.0 (2026-12-18)
+
+### Features
+
+* Textures: relief, roughness and colour finer than the faces, baked into maps the GLB carries,
+  with no added geometry (#57)
+  * `unwrap` lays the meshes of a part, a group or an assembly in one atlas at one scale, by
+    their shape, or with `by="build"` along the path a wire, sweep, loft, revolve or cylinder
+    was built on
+  * `pattern`: tileable, seeded patterns (`perlin`, `ridged`, `turbulence`, `cells`, `creases`,
+    `strands`, `bubbles`, `stripes`) that combine like numbers; also a noise for `displace`
+  * `texture`: a height (as a normal map), a colour ramp and a roughness ramp over one tile,
+    worn with `material(texture=)`
+  * Other formats keep the texture's mean colour, and `export` warns
+* `material(coat=)`, a clear varnish from 0 to 1 (#57)
+* A textures guide, for agents (`docs/guides/textures.md`) and on the site
+* The documentation site at sand3d.sandflow.ai: start, guides and a reference page per family of verbs (#52)
+
+### Fixes
+
+* A boolean on closed solids that touch on a plane stays closed: when EXACT leaves it open,
+  MANIFOLD is tried, and the edge names are kept (#68)
+* `text()` shapes cursive Arabic and lays right-to-left runs in visual order (#59)
+* USD export writes a transmissive look in its opacity as `opacity * (1 - 0.8 * transmission)`:
+  a fully transmissive glass or water stays faintly visible (#62, fixes #35)
+* In strict mode, `lay` raises before changing the mesh when a point misses the carrier (#60)
+* `fill` sets its clearance at the surface the same way in every run (#53)
+
+### Behaviour changes
+
+* USDA files of transmissive looks change, by the opacity above
+* A boolean that EXACT left open can come back closed, from MANIFOLD, with other faces
+* `displace(coords="path")` no longer mirrors the angle past the fold of a profile that comes
+  back on itself, such as a cup's inside
+* The `pond` program changes geometry
+
+Thanks to @andrealoy for the texture verbs, to @lmanhes for a quick unwrap of dense parts, and
+to @BlackBuddle, @mlubbad, @Bhanubathini2002 and @iyuzhang for their contributions.
+
 ## 1.7.0 (2026-11-24)
 
 ### Features
