@@ -5,7 +5,7 @@ lead: Set a surface look, colour faces from their position, or fill a closed sol
 ---
 
 ::: fiche material
-sig: material(ob, kind, color=None, roughness=None, metallic=None, opacity=None, emission=None, absorb=None, absorb_distance=None, thickness="auto", ior=None, transmission=None, scatter=None, scatter_distance=None, scatter_anisotropy=None, coat=None, *, texture=None)
+sig: material(ob, kind, color=None, roughness=None, metallic=None, opacity=None, emission=None, absorb=None, absorb_distance=None, thickness="auto", ior=None, transmission=None, scatter=None, scatter_distance=None, scatter_anisotropy=None, *, coat=None, texture=None)
 what: Apply a named preset with optional overrides to a part, group, assembly or list. Returns ob and leaves the mesh unchanged.
 param ob: A solid or parent of solids, not a profile or path.
 param kind: One of the 34 presets below; an unknown name raises with suggestions.
